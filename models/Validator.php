@@ -522,6 +522,6 @@ class Validator
         if ($ts === false) {
             return null;
         }
-        return strftime('%F %T', $ts);
+        return (new \DateTimeImmutable())->format('Y-m-d H:i:s');
     }
 }

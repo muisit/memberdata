@@ -122,13 +122,13 @@ class Member extends Base
         else  {
             $this->modifier = -1;
         }
-        $this->modified = strftime('%F %T');
+        $this->modified = (new \DateTimeImmutable())->format('Y-m-d H:i:s');
         return parent::save();
     }
 
     public function softDelete()
     {
-        $this->softdeleted = strftime('%F %T');
+        $this->softdeleted = (new \DateTimeImmutable())->format('Y-m-d H:i:s');
         $user = wp_get_current_user();
         if ($user !== null) {
             $this->deletor = $user->ID;
