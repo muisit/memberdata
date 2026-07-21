@@ -78,6 +78,7 @@ class Data extends Base
         $config = self::getConfig($settings['sheet']);
         $i = 1;
         $j = 1;
+        $sheet->setCellValueByColumnAndRow($i++, $j, 'id');
         foreach ($config as $attribute) {
             $sheet->setCellValueByColumnAndRow($i++, $j, $attribute['name']);
         }

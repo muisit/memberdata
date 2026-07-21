@@ -28,6 +28,8 @@ namespace MemberData\Models;
 
 class MigrationObject
 {
+    public $name;
+
     public function rawQuery($txt)
     {
         global $wpdb;
