@@ -17,7 +17,6 @@
 #
 # Required .env settings next to this script:
 #   PROJECT - the plugin name (main PHP file name without .php, and folder name)
-#   WPCLI   - the wp-cli executable used for i18n operations
 #   GITHUB_REPO - the GitHub repository in the form owner/repo used for releases
 #
 # GITHUB_TOKEN (from the environment) is used by the gh CLI to publish the
@@ -42,7 +41,6 @@ fail() {
 }
 
 [ -f "$PROJECT.php" ] || fail "Main plugin file $PROJECT.php not found"
-[ -n "${WPCLI:-}" ] || fail "WPCLI not set in .env"
 [ -n "${GITHUB_REPO:-}" ] || fail "GITHUB_REPO not set in .env"
 command -v gh >/dev/null 2>&1 || fail "gh CLI not available"
 [ -n "${GITHUB_TOKEN:-}" ] || fail "GITHUB_TOKEN not set in environment"
@@ -52,16 +50,46 @@ command -v gh >/dev/null 2>&1 || fail "gh CLI not available"
 # ---------------------------------------------------------------------------
 mkdir -p languages
 
+# i18n tooling without wp-cli: GNU gettext via an alpine container and po2json
+# via the node:24 container. Same output files as wp i18n make-pot/update-po/
+# make-mo/make-json: a .pot template, merged .po files, compiled .mo files
+# and pretty-printed .json (Jed) files.
 echo "Creating POT file"
-$WPCLI i18n make-pot . "languages/$PROJECT.pot" --exclude="vue,vendor" --include="lib,models,controllers,$PROJECT.php" || fail "make-pot failed"
+find . -name '*.php' -not -path './vendor/*' -not -path './node_modules/*' | docker run --rm -i -v "$PWD:/app" -w /app alpine:3 sh -c "
+    apk add --no-cache gettext >/dev/null &&
+    xgettext --language=PHP --from-code=UTF-8 --keyword=__ \
+        --package-name=$PROJECT \
+        -o languages/$PROJECT.pot -f -" \
+    || fail "make-pot failed"
 
 echo "Updating PO files"
-$WPCLI i18n update-po "languages/$PROJECT.pot" || fail "update-po failed"
+for po in languages/*.po; do
+    [ -e "$po" ] || continue
+    docker run --rm -v "$PWD:/app" -w /app alpine:3 sh -c "
+        apk add --no-cache gettext >/dev/null &&
+        msgmerge --update --backup=none '$po' 'languages/$PROJECT.pot'" \
+        || fail "update-po failed"
+done
 
 echo "Compiling language files"
 rm -f languages/*.mo languages/*.json
-$WPCLI i18n make-mo languages || fail "make-mo failed"
-$WPCLI i18n make-json languages --pretty-print --no-purge || fail "make-json failed"
+for po in languages/*.po; do
+    [ -e "$po" ] || continue
+    base=$(basename "$po" .po)
+    docker run --rm -v "$PWD:/app" -w /app alpine:3 sh -c "
+        apk add --no-cache gettext >/dev/null &&
+        msgfmt --check -o 'languages/$base.mo' '$po'" \
+        || fail "make-mo failed"
+done
+
+for po in languages/*.po; do
+    [ -e "$po" ] || continue
+    base=$(basename "$po" .po)
+    docker run --rm -v "$PWD/vue:/app" -v "$PWD/languages:/languages" -w /app node:24 sh -c "
+        npm exec --yes po2json -- '/languages/$base.po' '/languages/$base.json' \
+            --format jed1.x --pretty" || fail "make-json failed"
+done
+
 
 # ---------------------------------------------------------------------------
 # 2. Read the version from the main plugin file and sync package.json
