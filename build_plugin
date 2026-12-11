@@ -57,7 +57,7 @@ if [ -f vue/package.json ]; then
     echo "Building front-end in node:24 container"
     docker run --rm -v "$PWD/vue:/app" -w /app \
         -e NODE_ENV=production \
-        node:24 sh -c "npm ci --no-audit --no-fund --frozen-lockfile && npm run build" \
+        node:24 sh -c "npm ci --include=dev --no-audit --no-fund --frozen-lockfile && npm run build" \
         || fail "Front-end build failed"
 fi
 
