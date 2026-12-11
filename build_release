@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# build_release - build and package the WordPress plugin
+# build_release - build, package and publish the WordPress plugin
 #
 # Replaces the old deploy_to_wordpress script. This script does NOT do
 # release versioning (releasing/version updates/tags are an explicit agent
@@ -8,12 +8,14 @@
 #
 # It:
 #   - updates the translation files (POT, PO, MO, JSON)
-#   - builds the front-end in a node:24 container
 #   - removes any DEBUG settings from back-end and front-end
-#   - creates a zip package that can be uploaded as a WordPress plugin
-#   - names the zip after the package and its version (read from $PROJECT.php)
+#   - calls build_plugin to build the front-end and create a zip package
+#     named after the package and its version (read from $PROJECT.php)
 #   - publishes the zip as a GitHub release
 #   - purges all build artifacts
+#
+# The plugin zip build itself lives in build_plugin, which can be used
+# standalone to create a deployable zip (see doc/DEPLOY.md).
 #
 # Required .env settings next to this script:
 #   PROJECT - the plugin name (main PHP file name without .php, and folder name)
@@ -104,18 +106,7 @@ if [ -f vue/package.json ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# 3. Build the front-end in a node:24 container
-# ---------------------------------------------------------------------------
-if [ -f vue/package.json ]; then
-    echo "Building front-end in node:24 container"
-    docker run --rm -v "$PWD/vue:/app" -w /app \
-        -e NODE_ENV=production \
-        node:24 sh -c "npm ci --no-audit --no-fund --frozen-lockfile && npm run build" \
-        || fail "Front-end build failed"
-fi
-
-# ---------------------------------------------------------------------------
-# 4. Remove DEBUG settings from back-end and front-end
+# 3. Remove DEBUG settings from back-end and front-end
 # ---------------------------------------------------------------------------
 cat "$PROJECT.php" | sed "s/\(define.*DEBUG.*\).*true/\1false/i" > tmp.php
 mv tmp.php "$PROJECT.php"
@@ -125,6 +116,14 @@ if grep -qiE "define.*DEBUG.*true" "$PROJECT.php"; then
     fail "DEBUG flag still true in $PROJECT.php"
 fi
 
+# ---------------------------------------------------------------------------
+# 4. Build the plugin front-end and create the zip package
+# ---------------------------------------------------------------------------
+./build_plugin || fail "build_plugin failed"
+ZIPFILE="$PROJECT-$VERSION.zip"
+[ -f "$ZIPFILE" ] || fail "build_plugin did not produce $ZIPFILE"
+
+# verify no DEBUG settings remain in the built front-end assets
 if [ -d dist ]; then
     if grep -rlE "\bDEBUG\s*[:=]\s*true\b" dist --include="*.js" >/dev/null 2>&1; then
         fail "DEBUG setting found in built front-end assets"
@@ -132,38 +131,7 @@ if [ -d dist ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# 5. Install/refresh vendor dependencies for the package
-# ---------------------------------------------------------------------------
-if [ ! -d vendor ] && [ -f composer.json ]; then
-    echo "Installing composer dependencies (no-dev)"
-    docker run --rm -v "$PWD:/app" -w /app \
-        composer:2 composer install --no-dev --prefer-dist --no-interaction --no-progress \
-        || fail "composer install failed"
-fi
-
-# ---------------------------------------------------------------------------
-# 6. Stage the required files and create the zip package
-# ---------------------------------------------------------------------------
-STAGE=$(mktemp -d "$PWD/.release-XXXXXX")
-CLEANUP_DIRS+=("$STAGE")
-mkdir -p "$STAGE/$PROJECT"
-
-FILES="*.php LICENSE readme.txt"
-for f in $FILES; do
-    [ -e "$f" ] && cp -r "$f" "$STAGE/$PROJECT/"
-done
-for d in controllers lib models vendor dist languages; do
-    [ -d "$d" ] && cp -r "$d" "$STAGE/$PROJECT/"
-done
-
-# purge the PO sources from the package; keep compiled .mo/.json
-rm -f "$STAGE/$PROJECT/languages/"*.po
-
-ZIPFILE="$PROJECT-$VERSION.zip"
-( cd "$STAGE" && zip -rq "$OLDPWD/$ZIPFILE" "$PROJECT" ) || fail "zip failed"
-
-# ---------------------------------------------------------------------------
-# 7. Publish the zip as a GitHub release
+# 5. Publish the zip as a GitHub release
 # ---------------------------------------------------------------------------
 TAG="v$VERSION"
 if gh release view "$TAG" --repo "$GITHUB_REPO" >/dev/null 2>&1; then
@@ -175,7 +143,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 8. Purge build artifacts
+# 6. Purge build artifacts
 # ---------------------------------------------------------------------------
 rm -f "$ZIPFILE"
 # the staging directory is removed by the EXIT trap
