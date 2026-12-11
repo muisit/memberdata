@@ -55,10 +55,12 @@ fi
 # ---------------------------------------------------------------------------
 if [ -f vue/package.json ]; then
     echo "Building front-end in node:24 container"
-    docker run --rm -v "$PWD/vue:/app" -w /app \
+    # mount the whole repository: vite writes its output to ../dist
+    docker run --rm -v "$PWD:/app" -w /app/vue \
         -e NODE_ENV=production \
         node:24 sh -c "npm ci --include=dev --no-audit --no-fund --frozen-lockfile && npm run build" \
         || fail "Front-end build failed"
+    [ -f dist/manifest.json ] || fail "Front-end build produced no dist/manifest.json"
 fi
 
 # ---------------------------------------------------------------------------
