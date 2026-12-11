@@ -1,0 +1,96 @@
+#!/bin/bash
+
+# build_plugin - build the plugin zip package only
+#
+# This script performs the build part of the plugin pipeline:
+#   - reads the version from $PROJECT.php and syncs vue/package.json
+#   - builds the front-end in a node:24 container
+#   - installs composer dependencies when needed
+#   - stages the required files and zips them as <project>-<version>.zip
+#
+# It does NOT publish anything and does NOT run translations, tests or
+# releases: translations and DEBUG stripping are part of build_release;
+# releasing is an explicit agent task; tests are run separately.
+#
+# The resulting zip file is left in the current directory as
+# <project>-<version>.zip.
+#
+# Required .env settings next to this script:
+#   PROJECT - the plugin name (main PHP file name without .php, and folder name)
+
+set -u
+
+source .env
+
+CLEANUP_DIRS=()
+
+cleanup() {
+    for dir in "${CLEANUP_DIRS[@]:-}"; do
+        [ -d "$dir" ] && rm -rf "$dir"
+    done
+}
+trap cleanup EXIT
+
+fail() {
+    echo "$1" >&2
+    exit 1
+}
+
+[ -f "$PROJECT.php" ] || fail "Main plugin file $PROJECT.php not found"
+
+# ---------------------------------------------------------------------------
+# 1. Read the version from the main plugin file and sync package.json
+# ---------------------------------------------------------------------------
+VERSION=$(grep "* Version" "$PROJECT.php" | sed 's/[^0-9]*\([0-9\.]*\).*/\1/')
+[ -n "$VERSION" ] || fail "Version not found in $PROJECT.php"
+echo "Version $VERSION"
+
+# The vue front-end package.json must always match the plugin version
+if [ -f vue/package.json ]; then
+    sed -i "s/^\(.*\"version\"[ \t:]*\"\).*\(\".*\)/\1$VERSION\2/" vue/package.json
+fi
+
+# ---------------------------------------------------------------------------
+# 2. Build the front-end in a node:24 container
+# ---------------------------------------------------------------------------
+if [ -f vue/package.json ]; then
+    echo "Building front-end in node:24 container"
+    docker run --rm -v "$PWD/vue:/app" -w /app \
+        -e NODE_ENV=production \
+        node:24 sh -c "npm ci --no-audit --no-fund --frozen-lockfile && npm run build" \
+        || fail "Front-end build failed"
+fi
+
+# ---------------------------------------------------------------------------
+# 3. Install/refresh vendor dependencies for the package
+# ---------------------------------------------------------------------------
+if [ ! -d vendor ] && [ -f composer.json ]; then
+    echo "Installing composer dependencies (no-dev)"
+    docker run --rm -v "$PWD:/app" -w /app \
+        composer:2 composer install --no-dev --prefer-dist --no-interaction --no-progress \
+        || fail "composer install failed"
+fi
+
+# ---------------------------------------------------------------------------
+# 4. Stage the required files and create the zip package
+# ---------------------------------------------------------------------------
+STAGE=$(mktemp -d "$PWD/.release-XXXXXX")
+CLEANUP_DIRS+=("$STAGE")
+mkdir -p "$STAGE/$PROJECT"
+
+FILES="*.php LICENSE readme.txt"
+for f in $FILES; do
+    [ -e "$f" ] && cp -r "$f" "$STAGE/$PROJECT/"
+done
+for d in controllers lib models vendor dist languages; do
+    [ -d "$d" ] && cp -r "$d" "$STAGE/$PROJECT/"
+done
+
+# purge the PO sources from the package; keep compiled .mo/.json
+rm -f "$STAGE/$PROJECT/languages/"*.po
+
+ZIPFILE="$PROJECT-$VERSION.zip"
+( cd "$STAGE" && zip -rq "$OLDPWD/$ZIPFILE" "$PROJECT" ) || fail "zip failed"
+rm -rf "$STAGE"
+
+echo "Build package: $ZIPFILE"
