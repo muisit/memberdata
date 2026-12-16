@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import type { Ref } from 'vue';
 import type { Member } from '@/lib/types';
 import { mergeMembersRetrieve as mergeMembersRetrieveAPI, mergeMembersSave as mergeMembersSaveAPI } from '../lib/api';
+import { defaultSelections, mergedAttributes } from '../lib/merge_helpers';
 const props = defineProps<{
     visible:boolean;
 }>();
@@ -56,12 +57,7 @@ async function retrieveRows()
 
         // per attribute: default to the side with a filled value; when both
         // are empty (or equal) default to the left (lowest id) row
-        selection.value = {};
-        for (const name of attributeNames.value) {
-            const left = '' + (rows.value[0][name] ?? '');
-            const right = '' + (rows.value[1][name] ?? '');
-            selection.value[name] = right !== '' && left === '' ? 'right' : 'left';
-        }
+        selection.value = defaultSelections(rows.value, attributeNames.value);
         retrieved.value = true;
     }
     catch (e:any) {
@@ -87,22 +83,12 @@ function otherId(): number
     return isSurviving(0) ? parseInt('' + rows.value[1].ID) : parseInt('' + rows.value[0].ID);
 }
 
-function mergedAttributes(): Record<string, string|number>
-{
-    const merged: Record<string, string|number> = {};
-    for (const name of attributeNames.value) {
-        const position = selection.value[name] === 'right' ? 1 : 0;
-        merged[name] = rows.value[position][name] ?? '';
-    }
-    return merged;
-}
-
 async function submitForm()
 {
     if (actionsDisabled.value) return;
     actionsDisabled.value = true;
     try {
-        const result = await mergeMembersSaveAPI(survivingId(), otherId(), mergedAttributes() as Member);
+        const result = await mergeMembersSaveAPI(survivingId(), otherId(), mergedAttributes(rows.value, attributeNames.value, selection.value) as Member);
         if (!result || !result.success) {
             errorText.value = 'The merge could not be saved';
             actionsDisabled.value = false;
