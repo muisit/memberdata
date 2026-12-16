@@ -41,6 +41,8 @@ class API
         'data.add.post' => [Data::class, 'addMember'],
         'data.delete.post' => [Data::class, 'delete'],
         'data.export.post' => [Data::class, 'export'],
+        'data.merge.post' => [Data::class, 'mergeRetrieve'],
+        'data.merge.save.post' => [Data::class, 'mergeSave'],
         'sheets.post' => [Sheets::class, 'index'],
         'sheets.save.post' => [Sheets::class, 'save'],
     ];

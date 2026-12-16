@@ -188,4 +188,126 @@ class Data extends Base
         }
         return false;
     }
+
+    /**
+     * Retrieve the two member rows to merge and pass them through the
+     * _pre_merge_members filter; the filtered output is shown in the
+     * front-end merge form.
+     */
+    public function mergeRetrieve($data)
+    {
+        $this->authenticate();
+        $sheetId = intval($data['model']['sheet'] ?? 0);
+        $ids = [intval($data['model']['id1'] ?? 0), intval($data['model']['id2'] ?? 0)];
+        if ($ids[0] <= 0 || $ids[1] <= 0 || $ids[0] === $ids[1] || $sheetId <= 0) {
+            return false;
+        }
+
+        $rows = $this->mergeRows($sheetId, $ids);
+        if ($rows === false || sizeof($rows) != 2) {
+            return false;
+        }
+
+        $settings = \apply_filters(
+            Display::PACKAGENAME . '_pre_merge_members',
+            [
+                'sheet' => $sheetId,
+                'rows' => $rows
+            ]
+        );
+        return [
+            'sheet' => $sheetId,
+            'rows' => $settings['rows'] ?? $rows,
+            'config' => self::getConfig($sheetId)
+        ];
+    }
+
+    /**
+     * Save the merged member row: the submitted attribute selection is
+     * passed through the _merge_members filter (which receives the original
+     * rows and the result) and the result is saved through the normal save
+     * path; the other row is soft-deleted.
+     */
+    public function mergeSave($data)
+    {
+        $this->authenticate();
+        $sheetId = intval($data['model']['sheet'] ?? 0);
+        $keepId = intval($data['model']['id'] ?? 0);
+        $dropId = intval($data['model']['delete'] ?? 0);
+        $attributes = $data['model']['member'] ?? null;
+
+        if ($sheetId <= 0 || $keepId <= 0 || $dropId <= 0 || $keepId === $dropId || !is_array($attributes)) {
+            return false;
+        }
+
+        // re-retrieve both rows in the same format as the retrieve call so
+        // child plugins get the same input in both filters
+        $rows = $this->mergeRows($sheetId, [$keepId, $dropId]);
+        if ($rows === false || sizeof($rows) != 2) {
+            return false;
+        }
+
+        // validate the ids server-side: they must be the two rows of this sheet
+        $rowIds = array_map(fn($row) => intval($row['id'] ?? $row['ID'] ?? 0), $rows);
+        sort($rowIds);
+        if (sizeof(array_unique([$keepId, $dropId])) != 2 ||
+            !in_array($keepId, $rowIds) || !in_array($dropId, $rowIds)) {
+            return false;
+        }
+
+        // remove the ID key from the merged attributes before storing
+        $result = ['ID' => $keepId];
+        foreach ($attributes as $name => $value) {
+            if ($name !== 'ID' && $name !== 'id') {
+                $result[$name] = $value;
+            }
+        }
+
+        $settings = \apply_filters(
+            Display::PACKAGENAME . '_merge_members',
+            [
+                'sheet' => $sheetId,
+                'rows' => $rows,
+                'result' => $result
+            ]
+        );
+        $result = $settings['result'];
+
+        // save the merged data through the normal save path
+        $memberData = [];
+        foreach ($result as $name => $value) {
+            if ($name !== 'ID' && $name !== 'id') {
+                $memberData[$name] = $value;
+            }
+        }
+        $retval = $this->saveMember(['model' => ['member' => array_merge(['id' => $keepId], $memberData)]]);
+        if ($retval !== false) {
+            $dropModel = new Member($dropId);
+            $dropModel->load();
+            if (!$dropModel->isNew()) {
+                $dropModel->softDelete();
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Retrieve the member rows for the given ids of the given sheet as
+     * attribute arrays with an extra 'ID' key (the surviving rows are
+     * ordered left-to-right by ascending id).
+     */
+    private function mergeRows(int $sheetId, array $ids)
+    {
+        $memberModel = new Member();
+        $results = $memberModel->collectAttributes(
+            $memberModel->select('*')->where('sheet_id', $sheetId)->whereIn('id', $ids)->get()
+        );
+        if (sizeof($results) != 2) {
+            return false;
+        }
+        // order by ascending id
+        usort($results, fn($a, $b) => $a['id'] <=> $b['id']);
+        return array_map(fn($row) => ['ID' => $row['id']] + $row, $results);
+    }
 }
