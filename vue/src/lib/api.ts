@@ -142,6 +142,12 @@ export function updateMember(member:Member): Promise<APIResult> {
 export function deleteMember(member:Member): Promise<APIResult> {
     return fetchJson('/data/delete', {id: member.id});
 }
+export function mergeMembersRetrieve(id1: number, id2: number): Promise<APIResult> {
+    return fetchJson('/data/merge', {id1: id1, id2: id2, sheet: useDataStore().currentSheet.id});
+}
+export function mergeMembersSave(id: number, deleteId: number, member: Member): Promise<APIResult> {
+    return fetchJson('/data/merge/save', {id: id, delete: deleteId, member: member, sheet: useDataStore().currentSheet.id});
+}
 export function getSheets(): Promise<APIResult> {
     return fetchJson('/sheets');
 }

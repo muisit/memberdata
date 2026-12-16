@@ -76,6 +76,16 @@ function addRow()
     data.addMember();
 }
 
+const visibleMerge = ref(false);
+function openMerge()
+{
+    visibleMerge.value = true;
+}
+function onCloseMerge()
+{
+    visibleMerge.value = false;
+}
+
 function shouldDisplayPager()
 {
     return  (data.dataCount > 25);
@@ -119,6 +129,7 @@ function exportSheet()
 }
 
 import PagerBlock from './PagerBlock.vue';
+import MergeDialog from './MergeDialog.vue';
 import MemberGrid from './MemberGrid.vue';
 import { ElButton, ElSelect, ElOption } from 'element-plus';
 </script>
@@ -136,6 +147,7 @@ import { ElButton, ElSelect, ElOption } from 'element-plus';
             </ElSelect>
             <ElButton type="default" @click="exportSheet">Export</ElButton>
             <ElButton type="primary" @click="addRow">Add</ElButton>
+            <ElButton type="primary" @click="openMerge">Merge</ElButton>
         </div>
         <MemberGrid
             :page="currentpage"
@@ -146,6 +158,8 @@ import { ElButton, ElSelect, ElOption } from 'element-plus';
             @on-delete="onDeleteMember"
             @update-sorter="(v) => { sorter = v[0]; sortdir = v[1]}"
             @update-filter="updateFilter"
-            />            
+            />
+        <MergeDialog :visible="visibleMerge" @on-close="onCloseMerge" @on-save="updateData" />
+
     </div>
 </template>
