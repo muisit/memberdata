@@ -1,0 +1,15 @@
+# Changelog
+
+## 1.2.0 - 2026-12-17
+
+### MD-4: Deployment pipeline
+- Replaced `deploy_to_wordpress` with the new `build_release` script for packaging and GitHub release publishing; replaced wp-cli i18n usage with gettext and po2json.
+
+### MD-5: Test suites
+- Added a basic PHPUnit test suite for the back-end and basic Vitest unit tests for the front-end, with `doc/TESTING.md` describing how to run the test suites.
+
+### MD-6: Test environment
+- Added the `build_plugin` script for building the plugin zip (installs devDependencies for the front-end build, called from `build_release`) and `doc/DEPLOY.md` describing deployment to the WordPress test environment.
+
+### MD-8: Merge two entries
+- Added merge endpoints with pre-merge and merge filters and a merge dialog to the admin data grid; merge selection defaults are extracted into pure helpers with tests.
