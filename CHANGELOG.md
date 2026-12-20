@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.2 - 2026-12-20
+
+### Release pipeline
+- Added a tag-triggered GitHub Actions release pipeline (`release.yml`) that builds and publishes the release zip assets for the WordPress.org plugin repository updater.
+- `ci-build` now always creates the `.pot` translation template.
+- Added `doc/RELEASE.md` describing the new release procedure.
+- Removed the obsolete `build_release` script.
+
 ## 1.2.1 - 2026-12-20
 
 ### RepoUpdater headers
