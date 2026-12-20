@@ -17,10 +17,9 @@ the zip. Do not build or publish a release by hand.
 
 ## Pitfalls
 
-- **Do not run `build_release`.** It publishes a release with a versioned zip name
-  (`memberdata-X.Y.Z.zip`), which RepoUpdater does not find, and it makes the release that the
-  workflow wants to create, so the workflow then fails. `build_plugin` is only for test
-  deployments (see `doc/DEPLOY.md`), never for a release.
+- **Do not build or publish a release by hand.** The only way to make a release is the
+  tag on `release`. `build_plugin` is only for test deployments (see `doc/DEPLOY.md`), and its
+  zip is never a release.
 - **Tag the `release` branch, not `main`.** Merge `main` into `release` first (no force
   push, no rewriting history). A tag on any other branch fails the workflow.
 - **Tag equals header.** Tag `1.2.3` requires `Version: 1.2.3` in `memberdata.php`. Do not

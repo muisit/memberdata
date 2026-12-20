@@ -10,7 +10,6 @@
 /.gitignore export-ignore
 /CHANGELOG.md export-ignore
 /build_plugin export-ignore
-/build_release export-ignore
 /composer.json export-ignore
 /composer.lock export-ignore
 /phpunit.xml.dist export-ignore

@@ -8,7 +8,7 @@ set -euo pipefail
 : "${SLUG:?SLUG not set}"
 [ -f "$SLUG.php" ] || { echo "Main plugin file $SLUG.php not found" >&2; exit 1; }
 
-# 1. Translations: .pot, merged .po, compiled .mo and Jed .json (as build_release does)
+# 1. Translations: .pot, merged .po, compiled .mo and Jed .json
 if ls languages/*.po >/dev/null 2>&1; then
 	find . -name '*.php' -not -path './vendor/*' -not -path './node_modules/*' \
 		| xgettext --force-po --language=PHP --from-code=UTF-8 --keyword=__ --package-name="$SLUG" -o "languages/$SLUG.pot" -f -

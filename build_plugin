@@ -9,8 +9,8 @@
 #   - stages the required files and zips them as <project>-<version>.zip
 #
 # It does NOT publish anything and does NOT run translations, tests or
-# releases: translations and DEBUG stripping are part of build_release;
-# releasing is an explicit agent task; tests are run separately.
+# releases: translations, DEBUG stripping and releases are done by the GitHub Actions
+# pipeline (see doc/RELEASE.md); tests are run separately.
 #
 # The resulting zip file is left in the current directory as
 # <project>-<version>.zip.
