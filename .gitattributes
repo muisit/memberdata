@@ -1,0 +1,18 @@
+# Not part of the plugin zip (see bin/build-release.sh).
+/.github export-ignore
+/bin export-ignore
+/doc export-ignore
+/tests export-ignore
+/vue export-ignore
+/.babelrc export-ignore
+/.env.example export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/CHANGELOG.md export-ignore
+/build_plugin export-ignore
+/composer.json export-ignore
+/composer.lock export-ignore
+/phpunit.xml.dist export-ignore
+# vendor/, dist/ and the compiled languages are built by bin/ci-build.sh
+/languages/*.po export-ignore
+/languages/*.pot export-ignore

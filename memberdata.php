@@ -13,7 +13,6 @@
  * Plugin URI:          https://github.com/muisit/wp-elo
  * Description:         Basic registration of membership data without creating WP accounts
  * Update URI:          https://github.com/muisit/memberdata
- * Release Asset:       memberdata-*.zip
  * Version:             1.2.1
  * Requires at least:   6.1
  * Requires PHP:        8.0
