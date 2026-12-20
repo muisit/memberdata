@@ -11,7 +11,7 @@ set -euo pipefail
 # 1. Translations: .pot, merged .po, compiled .mo and Jed .json (as build_release does)
 if ls languages/*.po >/dev/null 2>&1; then
 	find . -name '*.php' -not -path './vendor/*' -not -path './node_modules/*' \
-		| xgettext --language=PHP --from-code=UTF-8 --keyword=__ --package-name="$SLUG" -o "languages/$SLUG.pot" -f -
+		| xgettext --force-po --language=PHP --from-code=UTF-8 --keyword=__ --package-name="$SLUG" -o "languages/$SLUG.pot" -f -
 	for po in languages/*.po; do
 		msgmerge --update --backup=none "$po" "languages/$SLUG.pot"
 		msgfmt --check -o "${po%.po}.mo" "$po"
