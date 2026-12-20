@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1 - 2026-12-20
+
+### RepoUpdater headers
+- Added `Update URI` and `Release Asset` plugin headers pointing at the GitHub repository, so the plugin updater can find and install new release zip assets.
+
 ## 1.2.0 - 2026-12-17
 
 ### MD-4: Deployment pipeline
