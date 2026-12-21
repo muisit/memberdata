@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import type { Ref } from 'vue';
 import type { Member } from '@/lib/types';
 import { mergeMembersRetrieve as mergeMembersRetrieveAPI, mergeMembersSave as mergeMembersSaveAPI } from '../lib/api';
@@ -39,6 +39,24 @@ function select(name: string, position: string)
 {
     selection.value = Object.assign({}, selection.value, { [name]: position });
 }
+
+function resetState()
+{
+    actionsDisabled.value = false;
+    id1.value = '';
+    id2.value = '';
+    errorText.value = '';
+    retrieved.value = false;
+    rows.value = [];
+    sheetId.value = 0;
+    selection.value = {};
+    attributeNames.value = [];
+}
+
+// start every merge action with a clean form
+watch(() => props.visible, (visible) => {
+    if (visible) resetState();
+});
 
 function closeForm()
 {
