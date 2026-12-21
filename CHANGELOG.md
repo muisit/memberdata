@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.3 - 2026-12-21
+
+### Merge screen fixes
+- Fixed the merge button and the merge screen clearing behaviour in the admin merge dialog.
+
 ## 1.2.2 - 2026-12-20
 
 ### Release pipeline
