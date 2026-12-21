@@ -4,6 +4,7 @@ import type { Ref } from 'vue';
 import type { Member } from '@/lib/types';
 import { mergeMembersRetrieve as mergeMembersRetrieveAPI, mergeMembersSave as mergeMembersSaveAPI } from '../lib/api';
 import { defaultSelections, mergedAttributes } from '../lib/merge_helpers';
+import { ElButton, ElDialog, ElForm, ElFormItem, ElInput } from 'element-plus';
 const props = defineProps<{
     visible:boolean;
 }>();
