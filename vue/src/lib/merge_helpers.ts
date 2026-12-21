@@ -12,20 +12,20 @@ export const MERGE_ID_KEY = 'ID';
 
 /**
  * Determine per attribute which side of the merge table is kept by
- * default: the side with a filled value; when both sides are empty (or
- * equal) the left (lowest id) row is kept.
+ * default: the side that has a value; when both sides have a value, or
+ * both are empty, the left (lowest id) row. The ID entry selects the
+ * surviving member and always defaults to the left row.
  */
 export function defaultSelections(
     rows: Array<Record<string, string|number|null|undefined>>,
     attributeNames: Array<string>
 ): Record<string, string>
 {
-    const selection: Record<string, string> = {};
+    const selection: Record<string, string> = { [MERGE_ID_KEY]: 'left' };
     for (const name of attributeNames) {
-        if (name === MERGE_ID_KEY) continue;
         const left = '' + (rows[0]?.[name] ?? '');
         const right = '' + (rows[1]?.[name] ?? '');
-        selection[name] = right !== '' && left === '' ? 'right' : 'left';
+        selection[name] = left === '' && right !== '' ? 'right' : 'left';
     }
     return selection;
 }

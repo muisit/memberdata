@@ -1,9 +1,10 @@
 <script lang="ts" setup>
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import type { Ref } from 'vue';
 import type { Member } from '@/lib/types';
 import { mergeMembersRetrieve as mergeMembersRetrieveAPI, mergeMembersSave as mergeMembersSaveAPI } from '../lib/api';
 import { defaultSelections, mergedAttributes } from '../lib/merge_helpers';
+import { ElButton, ElCheckbox, ElDialog, ElForm, ElFormItem, ElInput } from 'element-plus';
 const props = defineProps<{
     visible:boolean;
 }>();
@@ -20,6 +21,42 @@ const sheetId = ref(0);
 // per attribute name: which side ('left' or 'right') is kept
 const selection:Ref<Record<string, string>> = ref({});
 const attributeNames:Ref<Array<string>> = ref([]);
+
+const SYSTEM_FIELDS = ['id', 'ID', 'sheet_id', 'modifier', 'modified', 'deletor', 'softdeleted'];
+// all configured attributes, followed by any other attribute present in the rows
+function collectAttributeNames(config: Array<any>, rows: Array<Record<string, any>>): Array<string>
+{
+    const names: Array<string> = (config || []).map((attribute: any) => attribute.name);
+    for (const row of rows) {
+        for (const key of Object.keys(row)) {
+            if (!SYSTEM_FIELDS.includes(key) && !names.includes(key)) names.push(key);
+        }
+    }
+    return names;
+}
+
+function select(name: string, position: string)
+{
+    selection.value = Object.assign({}, selection.value, { [name]: position });
+}
+
+function resetState()
+{
+    actionsDisabled.value = false;
+    id1.value = '';
+    id2.value = '';
+    errorText.value = '';
+    retrieved.value = false;
+    rows.value = [];
+    sheetId.value = 0;
+    selection.value = {};
+    attributeNames.value = [];
+}
+
+// start every merge action with a clean form
+watch(() => props.visible, (visible) => {
+    if (visible) resetState();
+});
 
 function closeForm()
 {
@@ -53,7 +90,7 @@ async function retrieveRows()
         // order the rows left-to-right by ascending id
         rows.value = result.data.rows.slice().sort((x: any, y: any) => x.ID - y.ID);
         sheetId.value = result.data.sheet;
-        attributeNames.value = result.data.config.map((attribute: any) => attribute.name);
+        attributeNames.value = collectAttributeNames(result.data.config, rows.value);
 
         // per attribute: default to the side with a filled value; when both
         // are empty (or equal) default to the left (lowest id) row
@@ -121,31 +158,23 @@ async function submitForm()
             <table class="merge-table">
                 <thead>
                     <tr>
-                        <th>Keep</th>
-                        <th>{{ rows[0].ID }} ({{ rows[1].ID > rows[0].ID ? 'left' : '' }})</th>
-                        <th></th>
-                        <th>{{ rows[1].ID }}</th>
+                        <th>Attribute</th>
+                        <th>Member {{ rows[0].ID }}</th>
+                        <th>Member {{ rows[1].ID }}</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <tr>
-                        <th>ID</th>
-                        <td>
-                            <input type="checkbox" :checked="selection['ID'] === 'left'" @change="selection['ID'] = 'left'" />
-                        </td>
-                        <td>
-                            <input type="checkbox" :checked="selection['ID'] === 'right'" @change="selection['ID'] = 'right'" />
-                        </td>
-                    </tr>
-                    <tr v-for="name in attributeNames" :key="name">
+                    <tr v-for="name in ['ID', ...attributeNames]" :key="name">
                         <th>{{ name }}</th>
                         <td>
-                            <input type="checkbox" :checked="selection[name] === 'left'" @change="selection[name] = 'left'" />
-                            {{ side(rows[0], name) }}
+                            <ElCheckbox :model-value="selection[name] === 'left'" @change="select(name, 'left')">
+                                {{ name === 'ID' ? rows[0].ID : side(rows[0], name) }}
+                            </ElCheckbox>
                         </td>
                         <td>
-                            <input type="checkbox" :checked="selection[name] === 'right'" @change="selection[name] = 'right'" />
-                            {{ side(rows[1], name) }}
+                            <ElCheckbox :model-value="selection[name] === 'right'" @change="select(name, 'right')">
+                                {{ name === 'ID' ? rows[1].ID : side(rows[1], name) }}
+                            </ElCheckbox>
                         </td>
                     </tr>
                 </tbody>
